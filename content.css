@@ -1,0 +1,38 @@
+#iec-card {
+  position: fixed; left: 16px; bottom: 16px; z-index: 2147483000; width: 380px; max-height: 70vh; overflow: auto;
+  background: #fff; color: #1f1e1c; border: 1px solid #e2ded6; border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.15); font: 13px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+#iec-card header { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #c8553d; color: #fff; border-radius: 12px 12px 0 0; position: sticky; top: 0; }
+#iec-card header button { background: none; border: 0; color: #fff; font-size: 18px; cursor: pointer; line-height: 1; }
+#iec-card.iec-collapsed .iec-body { display: none; }
+#iec-card .iec-body { padding: 10px 12px 12px; }
+#iec-card .iec-score { font-size: 14px; }
+#iec-card .iec-secs { color: #6b6862; font-size: 12px; margin: 2px 0 6px; }
+#iec-card .iec-concl { background: #fbeee9; border-left: 3px solid #c8553d; padding: 6px 8px; margin: 6px 0; font-weight: 600; }
+#iec-card table { border-collapse: collapse; width: 100%; font-size: 12px; }
+#iec-card th, #iec-card td { border: 1px solid #ebe7e0; padding: 3px 6px; text-align: left; }
+#iec-card th { background: #f7f5f1; }
+#iec-card .iec-meta { color: #6b6862; font-size: 12px; margin-top: 6px; }
+#iec-card .iec-btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+#iec-card .iec-btns button { flex: 1; border: 1px solid #e2ded6; background: #faf9f7; border-radius: 8px; padding: 6px; cursor: pointer; font: inherit; }
+#iec-card .iec-btns button:hover { border-color: #c8553d; }
+.iec-bubble {
+  position: absolute; z-index: 2147483001; background: #c8553d; color: #fff; border: 0; border-radius: 16px;
+  padding: 5px 12px; font: 13px -apple-system, "PingFang SC", sans-serif; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.2);
+}
+.iec-toast {
+  position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 2147483002; background: #1f1e1c; color: #fff;
+  padding: 8px 16px; border-radius: 8px; font: 13px -apple-system, "PingFang SC", sans-serif;
+}
+#iec-card .iec-step { margin: 8px 0; }
+#iec-card .iec-step label { margin-right: 10px; cursor: pointer; }
+#iec-card .iec-doubt { list-style: none; padding: 0; margin: 6px 0 0; }
+#iec-card .iec-doubt li { padding: 4px 0; border-bottom: 1px dashed #ebe7e0; }
+#iec-card .iec-vs { color: #6b6862; }
+#iec-card .iec-btns button.iec-primary { background: #c8553d; color: #fff; border-color: #c8553d; font-weight: 600; }
+#iec-card input[type=checkbox] { -webkit-appearance: checkbox !important; appearance: auto !important; width: 14px; height: 14px; margin: 0 4px 0 0; vertical-align: -2px; opacity: 1 !important; position: static !important; }
+#iec-card .iec-seg { display: inline-flex; border: 1px solid #e2ded6; border-radius: 8px; overflow: hidden; vertical-align: middle; margin-left: 4px; }
+#iec-card .iec-seg button { border: 0; background: #faf9f7; padding: 3px 14px; cursor: pointer; font: inherit; color: #1f1e1c; }
+#iec-card .iec-seg button.iec-on { background: #c8553d; color: #fff; font-weight: 600; }
+#iec-card .iec-detected { color: #6b6862; font-size: 12px; margin-left: 6px; }

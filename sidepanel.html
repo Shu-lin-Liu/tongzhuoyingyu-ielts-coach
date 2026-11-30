@@ -9,50 +9,55 @@
   <header>
     <div class="brand">雅思错题教练</div>
     <nav>
-      <button class="tab active" data-tab="analyze">分析</button>
-      <button class="tab" data-tab="history">错题本</button>
+      <button class="tab active" data-tab="charts">错题图表</button>
+      <button class="tab" data-tab="analyze">AI 分析</button>
       <button class="tab" data-tab="settings">设置</button>
     </nav>
   </header>
 
   <main>
-    <section id="analyze" class="pane active">
-      <button id="analyzeBtn" class="primary">分析当前报告页</button>
-      <p class="hint" id="pageHint">先在同桌英语打开某套题的结果页，再点上面的按钮。</p>
-      <div id="status" class="status hidden"></div>
-      <div id="scoreCard" class="card hidden"></div>
-      <div id="report" class="report"></div>
-    </section>
-
-    <section id="history" class="pane">
-      <div class="card">
-        <h3>错因累计（不含可能判分过严的题）</h3>
-        <div id="causeStats" class="stats"></div>
+    <section id="charts" class="pane active">
+      <div class="step">
+        <div class="stepTitle">1. 看哪一科</div>
+        <div class="seg" id="skillSeg">
+          <button data-skill="listening" class="on">听力</button>
+          <button data-skill="reading">阅读</button>
+        </div>
       </div>
+      <div id="chartBody"></div>
       <div class="row">
-        <button id="exportCsv">导出错题 CSV</button>
-        <button id="exportJson">备份 JSON</button>
-        <label class="filebtn">导入备份<input type="file" id="importJson" accept=".json" hidden></label>
+        <button id="openWordbook">打开单词本</button>
+        <button id="exportCsv">导出 CSV</button>
+        <button id="exportJson">备份数据</button>
+        <label class="filebtn" title="从备份文件恢复错题和单词本">恢复备份<input type="file" id="importJson" accept=".json" hidden></label>
       </div>
+      <h3 class="sub">套题记录</h3>
       <div id="records"></div>
     </section>
 
+    <section id="analyze" class="pane">
+      <p class="hint">在同桌英语报告页确认写入后，可以让 Claude 根据本套和累计错题给出训练方案。需要在「设置」里填 API Key（按用量计费）。<br>不想填 Key：在 Chrome 右侧打开 Claude 侧边栏，输入 <code>/ielts-weakness-coach</code>，用会员额度分析。它会读取页面上的错题卡片。</p>
+      <button id="analyzeBtn" class="primary">AI 分析当前报告</button>
+      <div id="status" class="status hidden"></div>
+      <div id="report" class="report"></div>
+    </section>
+
     <section id="settings" class="pane">
-      <label>Anthropic API Key
-        <input type="password" id="apiKey" placeholder="sk-ant-...">
-      </label>
-      <p class="hint">在 console.anthropic.com 创建。只保存在你这台电脑的浏览器里，只发送给 api.anthropic.com。每次分析按用量计费。</p>
-      <label>模型
-        <select id="model">
-          <option value="claude-sonnet-5-5">Claude Sonnet 5.5（推荐）</option>
-          <option value="claude-opus-5-5">Claude Opus 5.5（更细，更贵）</option>
-          <option value="claude-haiku-5-5">Claude Haiku 5.5（最快最省）</option>
-        </select>
-      </label>
       <label>目标分
         <select id="target">
           <option>6.0</option><option>6.5</option><option>7.0</option>
           <option selected>7.5</option><option>8.0</option><option>8.5</option>
+        </select>
+      </label>
+      <label>Anthropic API Key（可选，只用于「AI 分析」）
+        <input type="password" id="apiKey" placeholder="sk-ant-...">
+      </label>
+      <p class="hint">只保存在你这台电脑的浏览器里，只发送给 api.anthropic.com。错题统计、柱状图和单词本都不需要 Key。</p>
+      <label>模型
+        <select id="model">
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5（推荐）</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5（最省）</option>
+          <option value="claude-opus-5-5">Claude Opus 5.5（最细）</option>
         </select>
       </label>
       <button id="saveSettings" class="primary">保存</button>
@@ -60,8 +65,8 @@
     </section>
   </main>
 
+  <div id="tip" class="tip hidden"></div>
   <script src="md.js"></script>
-  <script src="prompt.js"></script>
-  <script src="sidepanel.js"></script>
+  <script type="module" src="sidepanel.js"></script>
 </body>
 </html>

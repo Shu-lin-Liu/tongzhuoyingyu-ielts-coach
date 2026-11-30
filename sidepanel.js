@@ -1,253 +1,216 @@
-const $ = s => document.querySelector(s);
-const store = {
-  get: keys => chrome.storage.local.get(keys),
-  set: obj => chrome.storage.local.set(obj)
-};
-const NEED_FOR = { listening: { 6: 23, 6.5: 26, 7: 30, 7.5: 32, 8: 35, 8.5: 37 }, reading: { 6: 23, 6.5: 27, 7: 30, 7.5: 33, 8: 35, 8.5: 37 } };
+import { getTests, getSettings, saveSettings, getWords } from "./lib/store.js";
+import { CAUSES, NOT_REAL, chartData, wrongItems, isDue } from "./lib/logic.js";
+import { buildSystemPrompt } from "./prompt.js";
 
-// ---------- 标签切换 ----------
-document.querySelectorAll(".tab").forEach(btn => {
-  btn.addEventListener("click", () => showTab(btn.dataset.tab));
-});
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let skill = "listening";
+let pick = null; // { by: "cause" | "qtype", value }
+
+// ---------- 标签 ----------
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
 function showTab(name) {
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".pane").forEach(p => p.classList.toggle("active", p.id === name));
-  if (name === "history") renderHistory();
+  if (name === "charts") renderCharts();
 }
 
-// ---------- 设置 ----------
-async function loadSettings() {
-  const { apiKey = "", model = "claude-sonnet-5-5", target = "7.5" } = await store.get(["apiKey", "model", "target"]);
-  $("#apiKey").value = apiKey;
-  $("#model").value = model;
-  $("#target").value = target;
-  if (!apiKey) showTab("settings");
-  return { apiKey, model, target };
+// ---------- 图表 ----------
+document.querySelectorAll("#skillSeg button").forEach(b => b.addEventListener("click", () => {
+  skill = b.dataset.skill;
+  pick = null;
+  document.querySelectorAll("#skillSeg button").forEach(x => x.classList.toggle("on", x === b));
+  renderCharts();
+}));
+
+function bars(rows, { by, label, value, max, sub }) {
+  return `<div class="bars" role="list">${rows.map(r => {
+    const v = value(r);
+    const on = pick && pick.by === by && pick.value === r.key;
+    return `<button class="barRow ${on ? "on" : ""}" role="listitem" data-by="${by}" data-key="${esc(r.key)}" data-tip="${esc(sub(r))}">
+      <span class="bl">${esc(label(r))}</span>
+      <span class="bt"><span class="bf" style="width:${max ? Math.max(2, (v / max) * 100) : 0}%"></span></span>
+      <span class="bv">${esc(sub(r))}</span>
+    </button>`;
+  }).join("")}</div>`;
 }
-$("#saveSettings").addEventListener("click", async () => {
-  await store.set({ apiKey: $("#apiKey").value.trim(), model: $("#model").value, target: $("#target").value });
-  $("#settingsMsg").textContent = "已保存。";
-  setTimeout(() => showTab("analyze"), 600);
+
+async function renderCharts() {
+  const tests = Object.values(await getTests());
+  const d = chartData(tests, skill);
+  const kind = skill === "reading" ? "阅读" : "听力";
+  if (!d.tests) {
+    $("#chartBody").innerHTML = `<p class="hint">还没有已确认的${kind}记录。在同桌英语打开${kind}报告页，点卡片上的「确认写入错题本」。</p>`;
+  } else {
+    const typeRows = d.byType.filter(t => t.total).map(t => ({ ...t, key: t.name }));
+    const causeRows = d.byCause.map(c => ({ ...c, key: c.code }));
+    const maxRate = Math.max(...typeRows.map(t => t.rate), 1);
+    const maxCause = Math.max(...causeRows.map(c => c.wrong), 1);
+    const top = causeRows.slice(0, 2);
+    const worstType = typeRows[0];
+    $("#chartBody").innerHTML = `
+      <div class="concl">${kind} ${d.tests} 套 · 真实错题 ${d.realAll} 题<br>
+        ${top.length ? `错因最多：${top.map(c => `${esc(c.name)}（${c.wrong} 题，${c.share}%）`).join(" + ")}` : ""}
+        ${worstType ? `<br>错误率最高的题型：${esc(worstType.name)}（${worstType.wrong}/${worstType.total}，${worstType.rate}%）` : ""}</div>
+      <div class="step">
+        <div class="stepTitle">2. 按题型：错误率</div>
+        ${bars(typeRows, { by: "qtype", label: r => r.name, value: r => r.rate, max: maxRate, sub: r => `${r.wrong}/${r.total} · ${r.rate}%` })}
+      </div>
+      <div class="step">
+        <div class="stepTitle">3. 按错因：错题数（点一个看具体错题）</div>
+        ${bars(causeRows, { by: "cause", label: r => r.name, value: r => r.wrong, max: maxCause, sub: r => `${r.wrong} 题 · ${r.share}%` })}
+        <select id="causePick">
+          <option value="">选择错误类型…</option>
+          ${causeRows.map(c => `<option value="${c.code}" ${pick?.by === "cause" && pick.value === c.code ? "selected" : ""}>${esc(c.name)}（${c.wrong}）</option>`).join("")}
+        </select>
+      </div>
+      <div id="detail"></div>`;
+    $("#chartBody").querySelectorAll(".barRow").forEach(b => b.addEventListener("click", () => {
+      pick = { by: b.dataset.by, value: b.dataset.key };
+      renderCharts();
+    }));
+    $("#causePick").addEventListener("change", e => {
+      pick = e.target.value ? { by: "cause", value: e.target.value } : null;
+      renderCharts();
+    });
+    renderDetail(tests);
+  }
+  renderRecords(tests);
+  const words = Object.values(await getWords());
+  $("#openWordbook").textContent = `打开单词本（${words.filter(w => isDue(w)).length} 个待复习）`;
+}
+
+function renderDetail(tests) {
+  if (!pick) { $("#detail").innerHTML = ""; return; }
+  const filter = pick.by === "cause" ? { cause: pick.value } : { qtype: pick.value };
+  const list = wrongItems(tests, skill, filter);
+  const title = pick.by === "cause" ? CAUSES[pick.value] : pick.value;
+  $("#detail").innerHTML = `<div class="card">
+    <h3>${esc(title)} · ${list.length} 题 <button class="link" id="clearPick">清除</button></h3>
+    <table><thead><tr><th>套题</th><th>题</th><th>正确</th><th>我的</th><th>${pick.by === "cause" ? "题型" : "错因"}</th></tr></thead>
+    <tbody>${list.map(w => `<tr><td>${esc(w.test.replace(/ (听力|阅读)$/, ""))}</td><td>${esc(w.q)}</td><td>${esc(w.correct)}</td><td>${esc(w.mine)}</td>
+      <td>${esc(pick.by === "cause" ? w.qtype : CAUSES[w.cause])}${w.note ? `<div class="hint">${esc(w.note)}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
+  $("#clearPick").onclick = () => { pick = null; renderCharts(); };
+}
+
+function renderRecords(tests) {
+  const list = tests.filter(t => t.skill === skill).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  $("#records").innerHTML = list.map(t => {
+    const real = t.wrong.filter(w => !NOT_REAL.has(w.cause));
+    const lenient = t.wrong.filter(w => NOT_REAL.has(w.cause));
+    return `<details class="record"><summary><b>${esc(t.test)}</b> <span class="hint">${esc(t.date)} · ${t.correct}/${t.total}${t.band ? ` ≈ ${esc(t.band)}` : ""} · 真实错题 ${real.length}</span></summary>
+      <table><thead><tr><th>题</th><th>题型</th><th>正确</th><th>我的</th><th>错因</th></tr></thead>
+      <tbody>${real.map(w => `<tr><td>${esc(w.q)}</td><td>${esc(w.qtype)}</td><td>${esc(w.correct)}</td><td>${esc(w.mine)}</td><td>${esc(CAUSES[w.cause])}</td></tr>`).join("")}</tbody></table>
+      ${lenient.length ? `<p class="hint">按原书算对、未计入：${lenient.map(w => `Q${esc(w.q)} ${esc(w.mine)}（${esc(w.note)}）`).join("；")}</p>` : ""}
+      ${t.aiReport ? `<div class="report">${renderMarkdown(t.aiReport)}</div>` : ""}
+      <p><a href="${esc(t.url)}" target="_blank">打开原报告</a> · <button class="link del" data-key="${esc(t.key)}">删除这条</button></p></details>`;
+  }).join("") || `<p class="hint">暂无。</p>`;
+  $("#records").querySelectorAll(".del").forEach(b => b.addEventListener("click", async () => {
+    if (!confirm("删除这条套题记录？（单词本里的词不受影响）")) return;
+    const all = await getTests();
+    delete all[b.dataset.key];
+    await chrome.storage.local.set({ tests: all });
+    renderCharts();
+  }));
+}
+
+// 悬停提示
+document.addEventListener("mouseover", e => {
+  const b = e.target.closest(".barRow");
+  const tip = $("#tip");
+  if (!b) { tip.classList.add("hidden"); return; }
+  tip.textContent = `${b.querySelector(".bl").textContent}：${b.dataset.tip}`;
+  const r = b.getBoundingClientRect();
+  tip.style.left = `${Math.min(r.left + 10, innerWidth - 220)}px`;
+  tip.style.top = `${r.top - 30 + scrollY}px`;
+  tip.classList.remove("hidden");
 });
 
-// ---------- 读取当前页面 ----------
-async function readActivePage() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab || !tab.url || !tab.url.includes("ielts.itongzhuo.com")) {
-    throw new Error("当前标签页不是同桌英语雅思页面。请先打开某套题的结果页。");
-  }
-  const [{ result }] = await chrome.scripting.executeScript({
-    target: { tabId: tab.id },
-    func: () => ({ title: document.title, url: location.href, text: document.body.innerText })
-  });
-  if (!/正确答案|我的答案|得分/.test(result.text)) {
-    throw new Error("这个页面看起来不是结果页（没找到“正确答案 / 我的答案”）。请打开做完的报告页再试。");
-  }
-  return { ...result, text: result.text.slice(0, 40000) };
-}
+$("#openWordbook").addEventListener("click", () => chrome.tabs.create({ url: chrome.runtime.getURL("wordbook.html") }));
 
-function reportKey(url) {
-  try {
-    const u = new URL(url);
-    return (u.searchParams.get("sIds") || u.pathname) + "|" + (u.searchParams.get("type") || "");
-  } catch { return url; }
-}
-
-// ---------- 调用 Claude ----------
-async function callClaude({ apiKey, model, target }, page, history) {
-  const historyText = history.length
-    ? "历史记录（旧→新）：\n" + history.map(r =>
-        `${r.date} ${r.test} ${r.correct}/${r.total} 错因：` +
-        Object.entries(countCauses([r])).map(([k, v]) => `${k}×${v}`).join(" ")
-      ).join("\n")
-    : "没有历史记录，这是第一次分析。";
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "anthropic-dangerous-direct-browser-access": "true"
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: 6000,
-      system: buildSystemPrompt(target),
-      messages: [{
-        role: "user",
-        content: `${historyText}\n\n今天日期：${new Date().toISOString().slice(0, 10)}\n页面标题：${page.title}\n\n报告页文字：\n${page.text}`
-      }]
-    })
-  });
-  if (!res.ok) {
-    let msg = `请求失败（${res.status}）`;
-    try { const j = await res.json(); msg += "：" + (j.error?.message || ""); } catch {}
-    if (res.status === 401) msg = "API Key 无效，请到“设置”里检查。";
-    if (res.status === 429) msg = "请求太频繁或额度不足，请稍后再试。";
-    throw new Error(msg);
-  }
-  const data = await res.json();
-  const text = (data.content || []).filter(c => c.type === "text").map(c => c.text).join("\n");
-  const dataMatch = text.match(/<data>([\s\S]*?)<\/data>/);
-  const reportMatch = text.match(/<report>([\s\S]*?)<\/report>/);
-  let parsed = {};
-  if (dataMatch) {
-    try { parsed = JSON.parse(dataMatch[1].trim().replace(/^```(json)?|```$/g, "")); } catch (e) { console.warn("JSON 解析失败", e); }
-  }
-  return { parsed, report: reportMatch ? reportMatch[1].trim() : text };
-}
-
-// ---------- 分析 ----------
-$("#analyzeBtn").addEventListener("click", analyze);
-async function analyze() {
-  const settings = await loadSettings();
-  if (!settings.apiKey) { showTab("settings"); return; }
-  const btn = $("#analyzeBtn");
-  btn.disabled = true;
-  setStatus('<span class="spinner"></span>正在读取页面…');
-  $("#report").innerHTML = "";
-  $("#scoreCard").classList.add("hidden");
-  try {
-    const page = await readActivePage();
-    setStatus('<span class="spinner"></span>Claude 正在分析，大约需要 20–60 秒…');
-    const { records = [] } = await store.get("records");
-    const key = reportKey(page.url);
-    const history = records.filter(r => r.key !== key).slice(-5);
-    const { parsed, report } = await callClaude(settings, page, history);
-    const record = {
-      id: Date.now(),
-      key,
-      url: page.url,
-      date: new Date().toISOString().slice(0, 10),
-      test: parsed.test || page.title,
-      skill: parsed.skill || "listening",
-      correct: parsed.correct ?? null,
-      total: parsed.total ?? null,
-      band: parsed.band || "",
-      timeUsed: parsed.timeUsed || "",
-      sections: parsed.sections || [],
-      wrong: parsed.wrong || [],
-      topCauses: parsed.topCauses || [],
-      report
-    };
-    // 同一份报告重复分析时，用最新结果替换旧记录
-    const next = records.filter(r => r.key !== key).concat(record);
-    await store.set({ records: next });
-    hideStatus();
-    renderScore(record, settings.target);
-    $("#report").innerHTML = renderMarkdown(report) +
-      `<p class="hint">已记录到“错题本”：${record.wrong.length} 道错题。</p>`;
-  } catch (e) {
-    setStatus(e.message, true);
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-function setStatus(html, isError = false) {
-  const s = $("#status");
-  s.innerHTML = html;
-  s.classList.remove("hidden");
-  s.classList.toggle("error", isError);
-}
-function hideStatus() { $("#status").classList.add("hidden"); }
-
-function renderScore(r, target) {
-  if (r.correct == null) return;
-  const need = (NEED_FOR[r.skill] || {})[parseFloat(target)];
-  const gap = need ? Math.max(0, need - r.correct) : null;
-  const bars = r.sections.map(s => {
-    const pct = s.total ? Math.round((s.correct / s.total) * 100) : 0;
-    return `<div class="bar"><span>${escapeHtml(s.name)}</span><div class="track"><div class="fill ${pct < 60 ? "low" : ""}" style="width:${pct}%"></div></div><span>${s.correct}/${s.total}</span></div>`;
-  }).join("");
-  $("#scoreCard").innerHTML = `
-    <div class="hint">${escapeHtml(r.test)}${r.timeUsed ? " · 用时 " + escapeHtml(r.timeUsed) : ""}</div>
-    <div class="score"><span class="big">${r.correct}/${r.total}</span><span>≈ ${escapeHtml(String(r.band))}</span>
-    ${gap != null ? `<span class="gap">${gap === 0 ? "已达 " + target : "距 " + target + " 差 " + gap + " 题"}</span>` : ""}</div>
-    <div class="bars">${bars}</div>`;
-  $("#scoreCard").classList.remove("hidden");
-}
-
-// ---------- 错题本 ----------
-function countCauses(records) {
-  const counts = {};
-  records.forEach(r => (r.wrong || []).forEach(w => {
-    if (w.lenient) return;
-    counts[w.cause] = (counts[w.cause] || 0) + 1;
-  }));
-  return counts;
-}
-
-async function renderHistory() {
-  const { records = [] } = await store.get("records");
-  const counts = countCauses(records);
-  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  $("#causeStats").innerHTML = sorted.length
-    ? sorted.map(([k, v]) => `<div class="stat"><span>${k} ${escapeHtml(CAUSES[k] || "")}</span><b>${v}</b></div>`).join("")
-    : '<p class="hint">还没有记录。</p>';
-  const box = $("#records");
-  box.innerHTML = "";
-  [...records].reverse().forEach(r => {
-    const el = document.createElement("div");
-    el.className = "record";
-    const wrongRows = (r.wrong || []).map(w =>
-      `<tr><td>${escapeHtml(String(w.q))}</td><td>${escapeHtml(String(w.correct))}</td><td>${escapeHtml(String(w.mine))}</td><td>${escapeHtml(w.cause || "")}${w.lenient ? "（可能判分过严）" : ""}</td></tr>`
-    ).join("");
-    el.innerHTML = `
-      <div class="recordHead">
-        <div><div>${escapeHtml(r.test)}</div><div class="meta">${r.date} · ${r.correct ?? "?"}/${r.total ?? "?"} ≈ ${escapeHtml(String(r.band))}</div></div>
-        <button class="del" title="删除这条记录">删除</button>
-      </div>
-      <div class="recordBody">
-        <table><thead><tr><th>题</th><th>正确</th><th>我的</th><th>错因</th></tr></thead><tbody>${wrongRows}</tbody></table>
-        <p><a href="${encodeURI(r.url)}" target="_blank">打开原报告</a></p>
-        <details><summary>当时的分析</summary><div class="report">${renderMarkdown(r.report || "")}</div></details>
-      </div>`;
-    el.querySelector(".recordHead").addEventListener("click", e => {
-      if (e.target.classList.contains("del")) return;
-      el.classList.toggle("open");
-    });
-    el.querySelector(".del").addEventListener("click", async () => {
-      if (!confirm(`删除“${r.test}”这条记录？`)) return;
-      const { records: all = [] } = await store.get("records");
-      await store.set({ records: all.filter(x => x.id !== r.id) });
-      renderHistory();
-    });
-    box.appendChild(el);
-  });
-}
-
+// ---------- 导出 / 导入 ----------
 function download(name, content, type) {
   const url = URL.createObjectURL(new Blob([content], { type }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: name });
-  a.click();
+  Object.assign(document.createElement("a"), { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 $("#exportCsv").addEventListener("click", async () => {
-  const { records = [] } = await store.get("records");
+  const tests = Object.values(await getTests());
   const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const rows = [["日期", "套题", "得分", "题号", "正确答案", "我的答案", "错因代码", "错因", "可能判分过严", "说明"]];
-  records.forEach(r => (r.wrong || []).forEach(w => rows.push([
-    r.date, r.test, `${r.correct}/${r.total}`, w.q, w.correct, w.mine, w.cause, CAUSES[w.cause] || "", w.lenient ? "是" : "", w.note || ""
-  ])));
+  const rows = [["日期", "科目", "套题", "得分", "题号", "题型", "正确答案", "我的答案", "错因", "说明"]];
+  tests.forEach(t => t.wrong.forEach(w => rows.push([t.date, t.skill === "reading" ? "阅读" : "听力", t.test, `${t.correct}/${t.total}`, w.q, w.qtype, w.correct, w.mine, CAUSES[w.cause], w.note || ""])));
   download("雅思错题.csv", "﻿" + rows.map(r => r.map(q).join(",")).join("\n"), "text/csv");
 });
 $("#exportJson").addEventListener("click", async () => {
-  const { records = [] } = await store.get("records");
-  download("雅思错题备份.json", JSON.stringify(records, null, 2), "application/json");
+  const data = await chrome.storage.local.get(["tests", "words"]);
+  download("雅思错题备份.json", JSON.stringify(data, null, 2), "application/json");
 });
 $("#importJson").addEventListener("change", async e => {
   const file = e.target.files[0];
   if (!file) return;
   try {
-    const incoming = JSON.parse(await file.text());
-    if (!Array.isArray(incoming)) throw new Error();
-    const { records = [] } = await store.get("records");
-    const ids = new Set(records.map(r => r.id));
-    await store.set({ records: records.concat(incoming.filter(r => !ids.has(r.id))) });
-    renderHistory();
+    const inc = JSON.parse(await file.text());
+    const cur = await chrome.storage.local.get(["tests", "words"]);
+    await chrome.storage.local.set({
+      tests: { ...(inc.tests || {}), ...(cur.tests || {}) },
+      words: { ...(inc.words || {}), ...(cur.words || {}) }
+    });
+    renderCharts();
   } catch { alert("备份文件格式不对。"); }
   e.target.value = "";
 });
 
+// ---------- 设置 ----------
+async function loadSettings() {
+  const s = await getSettings();
+  $("#apiKey").value = s.apiKey;
+  $("#model").value = s.model;
+  $("#target").value = s.target;
+  return s;
+}
+$("#saveSettings").addEventListener("click", async () => {
+  await saveSettings({ apiKey: $("#apiKey").value.trim(), model: $("#model").value, target: $("#target").value });
+  $("#settingsMsg").textContent = "已保存。";
+});
+
+// ---------- AI 分析（可选）----------
+$("#analyzeBtn").addEventListener("click", async () => {
+  const s = await loadSettings();
+  if (!s.apiKey) { showTab("settings"); $("#settingsMsg").textContent = "先填 API Key，或改用 Claude 侧边栏的 /ielts-weakness-coach。"; return; }
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  let key = "";
+  try { const u = new URL(tab.url); key = (u.searchParams.get("sIds") || u.pathname) + "|" + (u.searchParams.get("type") || ""); } catch {}
+  const tests = await getTests();
+  const test = tests[key];
+  if (!test) return setStatus("当前标签页不是已确认写入的报告页。先在报告页点「确认写入错题本」。", true);
+  setStatus('<span class="spinner"></span>分析中…');
+  try {
+    const cum = chartData(Object.values(tests), test.skill);
+    const payload = {
+      本套: { 套题: test.test, 得分: `${test.correct}/${test.total}`, band: test.band, 用时: test.timeUsed,
+        错题: test.wrong.filter(w => !NOT_REAL.has(w.cause)).map(w => ({ 题: w.q, 题型: w.qtype, 正确: w.correct, 我的: w.mine, 错因: CAUSES[w.cause] })) },
+      累计: { 套数: cum.tests, 按错因: cum.byCause.map(c => `${c.name} ${c.wrong}题 ${c.share}%`), 按题型: cum.byType.map(t => `${t.name} ${t.wrong}/${t.total}`) }
+    };
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": s.apiKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({ model: s.model, max_tokens: 2000, system: buildSystemPrompt(s.target), messages: [{ role: "user", content: JSON.stringify(payload) }] })
+    });
+    if (!res.ok) throw new Error(res.status === 401 ? "API Key 无效。" : `请求失败（${res.status}）`);
+    const data = await res.json();
+    const text = data.content.filter(c => c.type === "text").map(c => c.text).join("\n");
+    test.aiReport = text;
+    tests[key] = test;
+    await chrome.storage.local.set({ tests });
+    $("#status").classList.add("hidden");
+    $("#report").innerHTML = renderMarkdown(text);
+  } catch (e) { setStatus(e.message, true); }
+});
+function setStatus(html, err) {
+  $("#status").innerHTML = html;
+  $("#status").classList.remove("hidden");
+  $("#status").classList.toggle("error", !!err);
+}
+
 loadSettings();
+renderCharts();

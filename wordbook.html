@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>雅思单词本</title>
+  <link rel="stylesheet" href="wordbook.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>雅思单词本</h1>
+      <div id="stats" class="stats"></div>
+      <button id="startBtn" class="primary">开始今日复习</button>
+    </header>
+
+    <section id="review" class="card hidden">
+      <div class="progress"><span id="progText"></span><div class="track"><div id="progBar" class="fill"></div></div></div>
+      <div id="q"></div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar">
+        <div class="filters">
+          <button class="f active" data-f="all">全部</button>
+          <button class="f" data-f="listen">听力拼写</button>
+          <button class="f" data-f="read">阅读生词</button>
+          <button class="f" data-f="due">今日待复习</button>
+        </div>
+        <form id="addForm" class="add">
+          <input id="addInput" placeholder="手动加词，回车添加" autocomplete="off">
+        </form>
+      </div>
+      <table class="list">
+        <thead><tr><th>单词</th><th>类型</th><th>释义（可填中文）</th><th>下次复习</th><th>错</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="hint">听力里拼错的词会自动加入（复习时听音拼写）；在同桌英语页面双击单词，或在任何网页选中单词后右键，可加入阅读生词（复习时随机「写释义」或「句子选释义」）。</p>
+    </section>
+  </div>
+  <script type="module" src="wordbook.js"></script>
+</body>
+</html>
