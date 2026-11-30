@@ -1,0 +1,53 @@
+:root {
+  --bg: #faf9f7; --card: #fff; --ink: #1f1e1c; --muted: #6b6862;
+  --line: #e7e4de; --accent: #c8553d; --good: #3a7d44; --warn: #b7791f;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b1a19; --card: #252422; --ink: #ece9e3; --muted: #a39f98; --line: #3a3835; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--ink); }
+header { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 14px 0; z-index: 2; }
+.brand { font-weight: 700; font-size: 16px; margin-bottom: 8px; }
+nav { display: flex; gap: 4px; }
+.tab { border: 0; background: none; padding: 8px 10px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; font-size: 14px; }
+.tab.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+main { padding: 14px; }
+.pane { display: none; }
+.pane.active { display: block; }
+button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); width: 100%; padding: 10px; font-weight: 600; }
+button:disabled { opacity: .6; cursor: wait; }
+.hint { color: var(--muted); font-size: 12px; }
+.hidden { display: none !important; }
+.status { margin: 12px 0; padding: 10px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); }
+.status.error { border-color: var(--accent); color: var(--accent); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 12px 0; }
+.score { display: flex; align-items: baseline; gap: 10px; }
+.score .big { font-size: 28px; font-weight: 700; }
+.score .gap { color: var(--accent); font-weight: 600; }
+.bars { margin-top: 8px; }
+.bar { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 3px 0; }
+.bar .track { flex: 1; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.bar .fill { height: 100%; background: var(--good); }
+.bar .fill.low { background: var(--accent); }
+.report h2, .report h3, .report h4 { margin: 16px 0 6px; font-size: 15px; }
+.report table, .recordBody table { border-collapse: collapse; width: 100%; font-size: 12px; margin: 6px 0; }
+.report th, .report td, .recordBody th, .recordBody td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+.report th { background: var(--bg); }
+.report ul, .report ol { padding-left: 20px; margin: 6px 0; }
+code { background: var(--line); padding: 0 4px; border-radius: 4px; }
+label { display: block; margin: 12px 0 4px; font-weight: 600; }
+input, select { display: block; width: 100%; margin-top: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.filebtn { display: inline-block; margin: 0; font-weight: 400; border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; background: var(--card); }
+.stats .stat { display: flex; justify-content: space-between; font-size: 13px; padding: 2px 0; border-bottom: 1px dashed var(--line); }
+.record { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
+.recordHead { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; cursor: pointer; }
+.recordHead .meta { font-size: 12px; color: var(--muted); }
+.recordBody { padding: 0 12px 12px; display: none; }
+.record.open .recordBody { display: block; }
+.del { font-size: 12px; padding: 3px 8px; }
+.spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin-right: 6px; vertical-align: -1px; }
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "雅思错题教练 IELTS Coach",
+  "version": "1.0.0",
+  "description": "在同桌英语雅思报告页一键分析薄弱项、给出提分方法，并自动记录错题。",
+  "permissions": ["sidePanel", "storage", "scripting", "tabs"],
+  "host_permissions": [
+    "https://ielts.itongzhuo.com/*",
+    "https://api.anthropic.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "action": {
+    "default_title": "雅思错题教练",
+    "default_icon": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+  },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+}
